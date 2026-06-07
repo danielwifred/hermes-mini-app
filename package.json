@@ -1,9 +1,0 @@
-{
-  "name": "hermes-mini-app",
-  "version": "1.0.0",
-  "description": "Hermes AI Agent Telegram Mini App",
-  "scripts": {
-    "dev": "python3 -m http.server 3000",
-    "build": "echo 'Static build'"
-  }
-}
