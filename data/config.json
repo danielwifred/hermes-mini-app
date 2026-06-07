@@ -1,0 +1,70 @@
+{
+  "providers": [
+    {
+      "id": 1,
+      "name": "Mimo",
+      "icon": "M",
+      "iconClass": "mimo",
+      "status": "connected",
+      "connections": 3,
+      "type": "Chat",
+      "enabled": true,
+      "model": "mimo-v2.5-pro",
+      "baseUrl": "https://token-plan-sgp.xiaomimimo.com/v1",
+      "apiKey": ""
+    },
+    {
+      "id": 2,
+      "name": "OpenRouter",
+      "icon": "OR",
+      "iconClass": "ai",
+      "status": "connected",
+      "connections": 1,
+      "type": "Messages",
+      "enabled": true,
+      "model": "anthropic/claude-sonnet-4",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKey": ""
+    },
+    {
+      "id": 3,
+      "name": "Nous Portal",
+      "icon": "NP",
+      "iconClass": "pioneer",
+      "status": "standby",
+      "connections": 0,
+      "type": "Messages",
+      "enabled": false,
+      "model": "nvidia/nemotron-3-ultra:free",
+      "baseUrl": "https://api.nousresearch.com/v1",
+      "apiKey": ""
+    },
+    {
+      "id": 4,
+      "name": "BAI",
+      "icon": "BAI",
+      "iconClass": "ai",
+      "status": "connected",
+      "connections": 1,
+      "type": "Chat",
+      "enabled": true,
+      "model": "gpt-4o",
+      "baseUrl": "https://api.bai.chat/v1",
+      "apiKey": ""
+    },
+    {
+      "id": 5,
+      "name": "NVIDIA NIM",
+      "icon": "NV",
+      "iconClass": "ai",
+      "status": "offline",
+      "connections": 0,
+      "type": "Messages",
+      "enabled": false,
+      "model": "meta/llama-3.1-405b-instruct",
+      "baseUrl": "https://integrate.api.nvidia.com/v1",
+      "apiKey": ""
+    }
+  ],
+  "updated": "2026-06-07T17:18:55.175837"
+}

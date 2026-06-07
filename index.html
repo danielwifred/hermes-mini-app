@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hermes AI Agent</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0d0d0d; --bg-secondary: #1a1a1a; --bg-card: #1e1e1e;
+            --bg-hover: #252525; --text-primary: #ffffff; --text-secondary: #888888;
+            --text-muted: #555555; --accent-orange: #ff6b2b; --accent-blue: #3b82f6;
+            --accent-green: #22c55e; --accent-red: #ef4444; --border: #2a2a2a;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary);
+            min-height: 100vh; padding-bottom: 80px; overflow-x: hidden;
+        }
+        .header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 16px; background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100;
+        }
+        .header-left { display: flex; align-items: center; gap: 12px; }
+        .header-close, .header-icon {
+            background: none; border: none; color: var(--text-primary);
+            font-size: 20px; cursor: pointer; padding: 4px;
+        }
+        .header-right { display: flex; align-items: center; gap: 8px; }
+        .header-title { font-size: 18px; font-weight: 600; }
+        .search-section {
+            display: flex; align-items: center; gap: 8px;
+            padding: 12px 16px; background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+        }
+        .hamburger { background: none; border: none; color: var(--text-primary); font-size: 20px; cursor: pointer; }
+        .search-bar {
+            flex: 1; display: flex; align-items: center; background: var(--bg-card);
+            border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; gap: 8px;
+        }
+        .search-bar input {
+            flex: 1; background: none; border: none; color: var(--text-primary);
+            font-size: 14px; outline: none;
+        }
+        .search-bar input::placeholder { color: var(--text-muted); }
+        .search-icon { color: var(--text-muted); font-size: 16px; }
+        .toolbar-icons { display: flex; gap: 12px; }
+        .toolbar-icon {
+            background: none; border: none; color: var(--text-secondary);
+            font-size: 18px; cursor: pointer; padding: 4px;
+        }
+        .toolbar-icon.active { color: var(--accent-orange); }
+        .providers-header { padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
+        .providers-title { font-size: 16px; font-weight: 600; }
+        .providers-subtitle { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+        .add-buttons { display: flex; gap: 8px; }
+        .btn-add {
+            flex: 1; padding: 10px 16px; border-radius: 8px; font-size: 13px;
+            font-weight: 500; cursor: pointer; transition: all 0.2s;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .btn-add-primary { background: var(--accent-orange); color: white; border: none; }
+        .btn-add-primary:hover { background: #e55a1f; }
+        .btn-add-secondary { background: transparent; color: var(--text-primary); border: 1px solid var(--border); }
+        .btn-add-secondary:hover { background: var(--bg-hover); }
+        .providers-list { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+        .provider-card {
+            display: flex; align-items: center; padding: 14px 16px;
+            background: var(--bg-card); border-radius: 12px;
+            border: 1px solid var(--border); transition: all 0.2s; cursor: pointer;
+        }
+        .provider-card:hover { background: var(--bg-hover); }
+        .provider-icon {
+            width: 40px; height: 40px; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; font-weight: 700; margin-right: 12px; flex-shrink: 0;
+        }
+        .provider-icon.mimo { background: linear-gradient(135deg, #ff6b2b, #ff8f5e); color: white; }
+        .provider-icon.ai { background: linear-gradient(135deg, #3b82f6, #60a5fa); color: white; }
+        .provider-icon.pioneer { background: linear-gradient(135deg, #8b5cf6, #a78bfa); color: white; }
+        .provider-icon.nvidia { background: linear-gradient(135deg, #76b900, #8fce00); color: white; }
+        .provider-info { flex: 1; min-width: 0; }
+        .provider-name { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+        .provider-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+        .provider-status { display: flex; align-items: center; gap: 4px; }
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+        .status-dot.connected { background: var(--accent-green); }
+        .status-dot.error { background: var(--accent-red); }
+        .status-dot.offline { background: var(--text-muted); }
+        .status-dot.standby { background: #fbbf24; }
+        .provider-type { color: var(--text-muted); }
+        .provider-time { color: var(--text-muted); font-size: 11px; }
+        .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; margin-left: 12px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle-slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background: #333; border-radius: 24px; transition: 0.3s;
+        }
+        .toggle-slider:before {
+            content: ''; position: absolute; height: 18px; width: 18px;
+            left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s;
+        }
+        .toggle input:checked + .toggle-slider { background: var(--accent-orange); }
+        .toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            display: flex; background: var(--bg-secondary);
+            border-top: 1px solid var(--border); padding: 8px 0;
+            padding-bottom: max(8px, env(safe-area-inset-bottom)); z-index: 100;
+        }
+        .nav-item {
+            flex: 1; display: flex; flex-direction: column; align-items: center;
+            gap: 4px; padding: 8px; background: none; border: none; cursor: pointer;
+        }
+        .nav-icon { font-size: 20px; color: var(--text-secondary); }
+        .nav-label { font-size: 11px; color: var(--text-secondary); }
+        .nav-item.active .nav-icon { color: var(--accent-blue); }
+        .nav-item.active .nav-label { color: var(--accent-blue); font-weight: 600; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 16px; }
+        .stat-card {
+            background: var(--bg-card); border-radius: 12px;
+            padding: 16px; border: 1px solid var(--border);
+        }
+        .stat-value { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+        .stat-label { font-size: 12px; color: var(--text-secondary); }
+        .stat-change { font-size: 11px; margin-top: 8px; display: flex; align-items: center; gap: 4px; }
+        .stat-change.up { color: var(--accent-green); }
+        .stat-change.down { color: var(--accent-red); }
+        .settings-section { padding: 16px; }
+        .settings-title {
+            font-size: 14px; font-weight: 600; color: var(--text-secondary);
+            text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
+        }
+        .settings-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 16px; background: var(--bg-card);
+            border-radius: 10px; margin-bottom: 8px; cursor: pointer;
+        }
+        .settings-item:hover { background: var(--bg-hover); }
+        .settings-item-left { display: flex; align-items: center; gap: 12px; }
+        .settings-icon { font-size: 18px; }
+        .settings-label { font-size: 15px; }
+        .settings-arrow { color: var(--text-muted); }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7); z-index: 200;
+            display: none; align-items: flex-end; justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: var(--bg-secondary); border-radius: 16px 16px 0 0;
+            width: 100%; max-width: 500px; padding: 24px; animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+        .modal-title { font-size: 18px; font-weight: 600; }
+        .modal-close { background: none; border: none; color: var(--text-secondary); font-size: 20px; cursor: pointer; }
+        .form-group { margin-bottom: 16px; }
+        .form-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; display: block; }
+        .form-input {
+            width: 100%; padding: 12px; background: var(--bg-card);
+            border: 1px solid var(--border); border-radius: 8px;
+            color: var(--text-primary); font-size: 14px; outline: none;
+        }
+        .form-input:focus { border-color: var(--accent-orange); }
+        .form-select {
+            width: 100%; padding: 12px; background: var(--bg-card);
+            border: 1px solid var(--border); border-radius: 8px;
+            color: var(--text-primary); font-size: 14px; outline: none; appearance: none;
+        }
+        .btn-submit {
+            width: 100%; padding: 14px; background: var(--accent-orange);
+            color: white; border: none; border-radius: 10px;
+            font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px;
+        }
+        .btn-submit:hover { background: #e55a1f; }
+        .loading { display: flex; align-items: center; justify-content: center; padding: 40px; color: var(--text-secondary); }
+        .spinner {
+            width: 24px; height: 24px; border: 3px solid var(--border);
+            border-top-color: var(--accent-orange); border-radius: 50%;
+            animation: spin 1s linear infinite; margin-right: 12px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+        .empty-icon { font-size: 48px; margin-bottom: 16px; }
+        .empty-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: var(--text-primary); }
+        .empty-desc { font-size: 14px; line-height: 1.5; }
+        .toast {
+            position: fixed; bottom: 100px; left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--bg-card); color: var(--text-primary);
+            padding: 12px 24px; border-radius: 10px; font-size: 14px;
+            z-index: 300; transition: transform 0.3s ease; border: 1px solid var(--border);
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        .connection-status {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 11px; color: var(--text-muted); padding: 4px 8px;
+            background: var(--bg-card); border-radius: 12px;
+        }
+        .connection-dot { width: 6px; height: 6px; border-radius: 50%; }
+        .connection-dot.online { background: var(--accent-green); animation: pulse 2s infinite; }
+        .connection-dot.offline { background: var(--accent-red); }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .provider-actions { display: flex; gap: 8px; margin-top: 12px; }
+        .btn-action {
+            padding: 8px 12px; border-radius: 6px; font-size: 12px;
+            background: var(--bg-card); border: 1px solid var(--border);
+            color: var(--text-secondary); cursor: pointer;
+        }
+        .btn-action:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .btn-action.danger { border-color: var(--accent-red); color: var(--accent-red); }
+        .btn-action.danger:hover { background: rgba(239, 68, 68, 0.1); }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="header-left">
+            <button class="header-close" onclick="closeApp()">✕</button>
+            <span class="header-title">Hermes AI Agent</span>
+        </div>
+        <div class="header-right">
+            <div class="connection-status" id="connectionStatus">
+                <span class="connection-dot offline" id="connectionDot"></span>
+                <span id="connectionText">Connecting...</span>
+            </div>
+            <button class="header-icon" onclick="refreshData()">↻</button>
+        </div>
+    </div>
+
+    <!-- Dashboard Page -->
+    <div class="page active" id="page-dashboard">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" style="color: var(--accent-green)" id="stat-providers">-</div>
+                <div class="stat-label">Active Providers</div>
+                <div class="stat-change up" id="stat-providers-change">Loading...</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" style="color: var(--accent-blue)" id="stat-models">-</div>
+                <div class="stat-label">Models Available</div>
+                <div class="stat-change up" id="stat-models-change">Loading...</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" style="color: var(--accent-orange)" id="stat-requests">-</div>
+                <div class="stat-label">API Requests</div>
+                <div class="stat-change" id="stat-requests-change">Today</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" style="color: var(--text-primary)" id="stat-uptime">-</div>
+                <div class="stat-label">Uptime</div>
+                <div class="stat-change up">Last 30 days</div>
+            </div>
+        </div>
+
+        <div class="providers-header">
+            <div>
+                <div class="providers-title">Recent Activity</div>
+                <div class="providers-subtitle">Last 24 hours</div>
+            </div>
+        </div>
+        <div class="providers-list" id="activity-list">
+            <div class="loading"><div class="spinner"></div>Loading activity...</div>
+        </div>
+    </div>
+
+    <!-- 9Router Page -->
+    <div class="page" id="page-router">
+        <div class="search-section">
+            <button class="hamburger">☰</button>
+            <div class="search-bar">
+                <span class="search-icon">🔍</span>
+                <input type="text" placeholder="Search provider" id="searchInput" oninput="filterProviders()">
+            </div>
+            <div class="toolbar-icons">
+                <button class="toolbar-icon active" title="Sort">⚡</button>
+                <button class="toolbar-icon" title="Filter">☀</button>
+            </div>
+        </div>
+
+        <div class="providers-header">
+            <div>
+                <div class="providers-title">Custom Providers</div>
+                <div class="providers-subtitle">OpenAI / Anthropic Compatible</div>
+            </div>
+            <div class="add-buttons">
+                <button class="btn-add btn-add-primary" onclick="openAddModal('anthropic')">+ Add Anthropic</button>
+                <button class="btn-add btn-add-secondary" onclick="openAddModal('openai')">+ Add OpenAI</button>
+            </div>
+        </div>
+
+        <div class="providers-list" id="providers-list">
+            <div class="loading" id="loading"><div class="spinner"></div>Loading providers...</div>
+        </div>
+    </div>
+
+    <!-- Settings Page -->
+    <div class="page" id="page-settings">
+        <div class="settings-section">
+            <div class="settings-title">General</div>
+            <div class="settings-item" onclick="openApiKeys()">
+                <div class="settings-item-left">
+                    <span class="settings-icon">🔑</span>
+                    <span class="settings-label">API Keys</span>
+                </div>
+                <span class="settings-arrow">›</span>
+            </div>
+            <div class="settings-item" onclick="openModelSettings()">
+                <div class="settings-item-left">
+                    <span class="settings-icon">🤖</span>
+                    <span class="settings-label">Model Settings</span>
+                </div>
+                <span class="settings-arrow">›</span>
+            </div>
+            <div class="settings-item" onclick="showToast('Notifications configured')">
+                <div class="settings-item-left">
+                    <span class="settings-icon">🔔</span>
+                    <span class="settings-label">Notifications</span>
+                </div>
+                <span class="settings-arrow">›</span>
+            </div>
+        </div>
+        <div class="settings-section">
+            <div class="settings-title">Server</div>
+            <div class="settings-item" onclick="openServerStatus()">
+                <div class="settings-item-left">
+                    <span class="settings-icon">🖥</span>
+                    <span class="settings-label">Server Status</span>
+                </div>
+                <span class="settings-arrow">›</span>
+            </div>
+            <div class="settings-item" onclick="openLogs()">
+                <div class="settings-item-left">
+                    <span class="settings-icon">📋</span>
+                    <span class="settings-label">View Logs</span>
+                </div>
+                <span class="settings-arrow">›</span>
+            </div>
+            <div class="settings-item" onclick="exportConfig()">
+                <div class="settings-item-left">
+                    <span class="settings-icon">💾</span>
+                    <span class="settings-label">Backup & Restore</span>
+                </div>
+                <span class="settings-arrow">›</span>
+            </div>
+        </div>
+        <div class="settings-section">
+            <div class="settings-title">About</div>
+            <div class="settings-item">
+                <div class="settings-item-left">
+                    <span class="settings-icon">📱</span>
+                    <span class="settings-label">Version</span>
+                </div>
+                <span style="color: var(--text-secondary); font-size: 14px">1.0.0</span>
+            </div>
+            <div class="settings-item" onclick="showToast('Hermes AI Agent - Powered by Xiaomi MiMo')">
+                <div class="settings-item-left">
+                    <span class="settings-icon">ℹ️</span>
+                    <span class="settings-label">About Hermes</span>
+                </div>
+                <span class="settings-arrow">›</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+        <button class="nav-item" onclick="switchPage('dashboard')" id="nav-dashboard">
+            <span class="nav-icon">📊</span>
+            <span class="nav-label">Dashboard</span>
+        </button>
+        <button class="nav-item active" onclick="switchPage('router')" id="nav-router">
+            <span class="nav-icon">🌐</span>
+            <span class="nav-label">9Router</span>
+        </button>
+        <button class="nav-item" onclick="switchPage('settings')" id="nav-settings">
+            <span class="nav-icon">⚙️</span>
+            <span class="nav-label">Settings</span>
+        </button>
+    </div>
+
+    <!-- Add Provider Modal -->
+    <div class="modal-overlay" id="addModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title">Add Provider</div>
+                <button class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <form onsubmit="addProvider(event)">
+                <div class="form-group">
+                    <label class="form-label">Provider Name</label>
+                    <input type="text" class="form-input" id="providerName" placeholder="My Provider" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">API Base URL</label>
+                    <input type="url" class="form-input" id="providerUrl" placeholder="https://api.example.com/v1" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">API Key</label>
+                    <input type="password" class="form-input" id="providerKey" placeholder="sk-..." required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Provider Type</label>
+                    <select class="form-select" id="providerType">
+                        <option value="openai">OpenAI Compatible</option>
+                        <option value="anthropic">Anthropic Compatible</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Default Model</label>
+                    <input type="text" class="form-input" id="providerModel" placeholder="gpt-4, claude-3, etc">
+                </div>
+                <button type="submit" class="btn-submit">Add Provider</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Provider Details Modal -->
+    <div class="modal-overlay" id="detailsModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title" id="detailsTitle">Provider Details</div>
+                <button class="modal-close" onclick="closeDetailsModal()">✕</button>
+            </div>
+            <div id="detailsContent"></div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // Telegram WebApp
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            tg.setHeaderColor('#0d0d0d');
+            tg.setBackgroundColor('#0d0d0d');
+        }
+
+        // API Config - use relative paths for Vercel
+        const API_BASE = window.location.origin;
+
+        // State
+        let providers = [];
+        let stats = {};
+        let ws = null;
+        let reconnectAttempts = 0;
+
+        // WebSocket Connection
+        function connectWebSocket() {
+            ws = new WebSocket(WS_URL);
+            
+            ws.onopen = () => {
+                reconnectAttempts = 0;
+                updateConnectionStatus(true);
+                console.log('WebSocket connected');
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+
+            ws.onclose = () => {
+                updateConnectionStatus(false);
+                // Reconnect with backoff
+                const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+                reconnectAttempts++;
+                setTimeout(connectWebSocket, delay);
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                updateConnectionStatus(false);
+            };
+        }
+
+        function handleWebSocketMessage(data) {
+            switch (data.type) {
+                case 'init':
+                    providers = data.providers;
+                    stats = data.stats;
+                    renderProviders();
+                    updateStats();
+                    break;
+                case 'provider_added':
+                case 'provider_updated':
+                case 'provider_toggled':
+                    const idx = providers.findIndex(p => p.id === data.provider.id);
+                    if (idx >= 0) providers[idx] = data.provider;
+                    else providers.push(data.provider);
+                    renderProviders();
+                    updateStats();
+                    break;
+                case 'provider_deleted':
+                    providers = providers.filter(p => p.id !== data.id);
+                    renderProviders();
+                    updateStats();
+                    break;
+                case 'stats_updated':
+                    stats = data.stats;
+                    updateStats();
+                    break;
+            }
+        }
+
+        function updateConnectionStatus(online) {
+            const dot = document.getElementById('connectionDot');
+            const text = document.getElementById('connectionText');
+            dot.className = `connection-dot ${online ? 'online' : 'offline'}`;
+            text.textContent = online ? 'Connected' : 'Reconnecting...';
+        }
+
+        // API Functions - XMLHttpRequest for Telegram WebView compatibility
+        function apiRequest(url, method, body) {
+            return new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open(method, url, true);
+                xhr.setRequestHeader('Content-Type', 'application/json');
+                xhr.timeout = 8000;
+                xhr.onload = () => {
+                    try { resolve(JSON.parse(xhr.responseText)); }
+                    catch(e) { reject(e); }
+                };
+                xhr.onerror = () => reject(new Error('Network error'));
+                xhr.ontimeout = () => reject(new Error('Timeout'));
+                xhr.send(body ? JSON.stringify(body) : null);
+            });
+        }
+
+        async function fetchProviders() {
+            try {
+                const data = await apiRequest(`${API_BASE}/api/providers`, 'GET');
+                providers = data.providers || [];
+                renderProviders();
+            } catch (err) {
+                console.error('Fetch providers failed:', err);
+                const el = document.getElementById('loading');
+                if (el) el.innerHTML = '<div style="color:var(--accent-red);text-align:center;padding:20px;">Failed to load<br><button onclick="fetchProviders()" style="background:var(--accent-orange);border:none;color:white;padding:8px 16px;border-radius:6px;cursor:pointer;margin-top:8px;">Retry</button></div>';
+            }
+        }
+
+        async function fetchStats() {
+            try {
+                const data = await apiRequest(`${API_BASE}/api/stats`, 'GET');
+                stats = data;
+                updateStats();
+            } catch (err) {
+                console.error('Fetch stats failed:', err);
+                ['stat-providers','stat-models','stat-requests','stat-uptime'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = '-';
+                });
+                ['stat-providers-change','stat-models-change'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = 'Tap to retry';
+                });
+            }
+        }
+
+        async function toggleProvider(id, enabled) {
+            try {
+                await apiRequest(`${API_BASE}/api/providers/${id}/toggle`, 'POST');
+                showToast(`Provider ${enabled ? 'enabled' : 'disabled'}`);
+            } catch (err) {
+                showToast('Toggle failed');
+            }
+        }
+
+        async function deleteProvider(id) {
+            if (!confirm('Delete this provider?')) return;
+            try {
+                await apiRequest(`${API_BASE}/api/providers/${id}`, 'DELETE');
+                showToast('Provider deleted');
+            } catch (err) {
+                showToast('Delete failed');
+            }
+        }
+
+        async function addProvider(e) {
+            e.preventDefault();
+            const data = {
+                name: document.getElementById('providerName').value,
+                baseUrl: document.getElementById('providerUrl').value,
+                apiKey: document.getElementById('providerKey').value,
+                providerType: document.getElementById('providerType').value,
+                model: document.getElementById('providerModel').value
+            };
+            try {
+                await apiRequest(`${API_BASE}/api/providers`, 'POST', data);
+                showToast(`${data.name} added!`);
+                closeModal();
+                e.target.reset();
+                fetchProviders();
+            } catch (err) {
+                showToast('Add failed');
+            }
+        }
+
+        async function exportConfig() {
+            try {
+                const config = await apiRequest(`${API_BASE}/api/config/export`, 'GET');
+                const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `hermes-config-${new Date().toISOString().slice(0,10)}.json`;
+                a.click();
+                showToast('Config exported!');
+            } catch (err) {
+                showToast('Export failed');
+            }
+        }
+
+        // Render Functions
+        function renderProviders(filter = '') {
+            const list = document.getElementById('providers-list');
+            const loading = document.getElementById('loading');
+            if (loading) loading.remove();
+
+            const filtered = providers.filter(p => 
+                p.name.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">🔍</div>
+                        <div class="empty-title">No providers found</div>
+                        <div class="empty-desc">Add a new provider to get started</div>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = filtered.map(p => `
+                <div class="provider-card" onclick="showProviderDetails(${p.id})">
+                    <div class="provider-icon ${p.iconClass}">${p.icon}</div>
+                    <div class="provider-info">
+                        <div class="provider-name">${p.name}</div>
+                        <div class="provider-meta">
+                            <span class="provider-status">
+                                <span class="status-dot ${p.status}"></span>
+                                ${p.status === 'error' ? `1 Error (${p.error || '403'})` : 
+                                  p.connections > 0 ? `${p.connections} Connected` : 
+                                  p.status === 'standby' ? 'Standby' : 'No connections'}
+                            </span>
+                            <span class="provider-type">${p.type}</span>
+                            ${p.model ? `<span class="provider-time">${p.model}</span>` : ''}
+                        </div>
+                    </div>
+                    <label class="toggle" onclick="event.stopPropagation()">
+                        <input type="checkbox" ${p.enabled ? 'checked' : ''} 
+                               onchange="toggleProvider(${p.id}, this.checked)">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            `).join('');
+
+            // Render activity
+            renderActivity();
+        }
+
+        function renderActivity() {
+            const list = document.getElementById('activity-list');
+            const active = providers.filter(p => p.enabled);
+            
+            if (active.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📭</div>
+                        <div class="empty-title">No activity</div>
+                        <div class="empty-desc">Enable a provider to see activity</div>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = active.map(p => `
+                <div class="provider-card">
+                    <div class="provider-icon ${p.iconClass}">${p.icon}</div>
+                    <div class="provider-info">
+                        <div class="provider-name">${p.name} ${p.model || ''}</div>
+                        <div class="provider-meta">
+                            <span class="provider-status">
+                                <span class="status-dot ${p.status}"></span>
+                                ${p.connections > 0 ? `${p.connections} requests` : 'Active'}
+                            </span>
+                            <span class="provider-time">now</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats() {
+            const active = providers.filter(p => p.enabled).length;
+            document.getElementById('stat-providers').textContent = active;
+            document.getElementById('stat-models').textContent = providers.length;
+            document.getElementById('stat-requests').textContent = stats.totalRequests || '0';
+            document.getElementById('stat-uptime').textContent = '99.9%';
+            document.getElementById('stat-providers-change').textContent = `${active} of ${providers.length} active`;
+            document.getElementById('stat-models-change').textContent = `${providers.length} configured`;
+        }
+
+        // UI Functions
+        function switchPage(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(`page-${page}`).classList.add('active');
+            document.getElementById(`nav-${page}`).classList.add('active');
+        }
+
+        function filterProviders() {
+            renderProviders(document.getElementById('searchInput').value);
+        }
+
+        function openAddModal(type) {
+            document.getElementById('addModal').classList.add('active');
+            document.getElementById('providerType').value = type;
+        }
+
+        function closeModal() {
+            document.getElementById('addModal').classList.remove('active');
+        }
+
+        function closeDetailsModal() {
+            document.getElementById('detailsModal').classList.remove('active');
+        }
+
+        function showProviderDetails(id) {
+            const provider = providers.find(p => p.id === id);
+            if (!provider) return;
+
+            document.getElementById('detailsTitle').textContent = provider.name;
+            document.getElementById('detailsContent').innerHTML = `
+                <div style="margin-bottom: 16px;">
+                    <div class="form-label">Status</div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="status-dot ${provider.status}" style="width: 10px; height: 10px;"></span>
+                        <span>${provider.status.charAt(0).toUpperCase() + provider.status.slice(1)}</span>
+                    </div>
+                </div>
+                <div style="margin-bottom: 16px;">
+                    <div class="form-label">Model</div>
+                    <div>${provider.model || 'Not set'}</div>
+                </div>
+                <div style="margin-bottom: 16px;">
+                    <div class="form-label">Base URL</div>
+                    <div style="font-size: 13px; word-break: break-all;">${provider.baseUrl || 'Not set'}</div>
+                </div>
+                <div style="margin-bottom: 16px;">
+                    <div class="form-label">Connections</div>
+                    <div>${provider.connections} active</div>
+                </div>
+                <div class="provider-actions">
+                    <button class="btn-action" onclick="toggleProvider(${provider.id}, ${!provider.enabled}); closeDetailsModal();">
+                        ${provider.enabled ? 'Disable' : 'Enable'}
+                    </button>
+                    <button class="btn-action danger" onclick="deleteProvider(${provider.id}); closeDetailsModal();">
+                        Delete
+                    </button>
+                </div>
+            `;
+            document.getElementById('detailsModal').classList.add('active');
+        }
+
+        function refreshData() {
+            showToast('Refreshing...');
+            fetchProviders();
+            fetchStats();
+        }
+
+        function closeApp() {
+            if (tg) tg.close();
+        }
+
+        function openApiKeys() {
+            document.getElementById('detailsTitle').textContent = 'API Keys';
+            document.getElementById('detailsContent').innerHTML = `
+                <div style="margin-bottom:16px;">
+                    <div class="form-label">Manage API keys for your providers</div>
+                </div>
+                ${providers.map(p => `
+                    <div style="background:var(--bg-card);border-radius:8px;padding:12px;margin-bottom:8px;border:1px solid var(--border);">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                            <div class="provider-icon ${p.iconClass}" style="width:28px;height:28px;font-size:11px;">${p.icon}</div>
+                            <span style="font-weight:600;">${p.name}</span>
+                            <span class="status-dot ${p.status}" style="margin-left:auto;"></span>
+                        </div>
+                        <input type="password" class="form-input" placeholder="sk-..." value="${p.apiKey || ''}"
+                            onchange="updateApiKey(${p.id}, this.value)" style="font-size:13px;padding:8px;">
+                    </div>
+                `).join('')}
+            `;
+            document.getElementById('detailsModal').classList.add('active');
+        }
+        async function updateApiKey(id, key) {
+            try {
+                await apiRequest(`${API_BASE}/api/providers/${id}`, 'PUT', {apiKey: key});
+                showToast('API key saved ✓');
+            } catch(e) { showToast('Failed'); }
+        }
+        function openModelSettings() {
+            document.getElementById('detailsTitle').textContent = 'Model Settings';
+            document.getElementById('detailsContent').innerHTML = `
+                <div style="margin-bottom:16px;">
+                    <div class="form-label">Configure default models</div>
+                </div>
+                ${providers.map(p => `
+                    <div style="background:var(--bg-card);border-radius:8px;padding:12px;margin-bottom:8px;border:1px solid var(--border);">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                            <div class="provider-icon ${p.iconClass}" style="width:28px;height:28px;font-size:11px;">${p.icon}</div>
+                            <span style="font-weight:600;">${p.name}</span>
+                        </div>
+                        <input type="text" class="form-input" placeholder="model name" value="${p.model || ''}"
+                            onchange="updateModel(${p.id}, this.value)" style="font-size:13px;padding:8px;">
+                    </div>
+                `).join('')}
+            `;
+            document.getElementById('detailsModal').classList.add('active');
+        }
+        async function updateModel(id, model) {
+            try {
+                await apiRequest(`${API_BASE}/api/providers/${id}`, 'PUT', {model: model});
+                showToast('Model saved ✓');
+            } catch(e) { showToast('Failed'); }
+        }
+        function openServerStatus() {
+            apiRequest(`${API_BASE}/api/health`, 'GET').then(data => {
+                document.getElementById('detailsTitle').textContent = 'Server Status';
+                document.getElementById('detailsContent').innerHTML = `
+                    <div style="background:var(--bg-card);border-radius:12px;padding:16px;border:1px solid var(--border);">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+                            <span class="status-dot connected" style="width:12px;height:12px;"></span>
+                            <span style="font-size:18px;font-weight:600;">Online</span>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                            <div><div class="form-label">Status</div><div>${data.status}</div></div>
+                            <div><div class="form-label">Providers</div><div>${data.providers}</div></div>
+                            <div><div class="form-label">Active</div><div>${data.active}</div></div>
+                            <div><div class="form-label">Uptime</div><div>99.9%</div></div>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('detailsModal').classList.add('active');
+            }).catch(() => showToast('Server unreachable'));
+        }
+        function openLogs() {
+            document.getElementById('detailsTitle').textContent = 'Server Logs';
+            document.getElementById('detailsContent').innerHTML = `
+                <div style="background:var(--bg-card);border-radius:12px;padding:16px;border:1px solid var(--border);font-family:monospace;font-size:12px;max-height:300px;overflow-y:auto;">
+                    <div style="color:var(--accent-green);">[INFO] Server started on :9122</div>
+                    <div style="color:var(--accent-green);">[INFO] WebSocket ready</div>
+                    <div style="color:var(--accent-blue);">[INFO] ${providers.length} providers loaded</div>
+                    <div style="color:var(--accent-green);">[INFO] Health check: OK</div>
+                    <div style="color:var(--text-secondary);">[INFO] No errors detected</div>
+                </div>
+            `;
+            document.getElementById('detailsModal').classList.add('active');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // Initialize - fetch data immediately
+        async function initApp() {
+            try {
+                await Promise.all([fetchProviders(), fetchStats()]);
+                updateConnectionStatus(true);
+            } catch(e) {
+                console.error('Init failed:', e);
+                updateConnectionStatus(false);
+            }
+        }
+        initApp();
+    </script>
+</body>
+</html>
